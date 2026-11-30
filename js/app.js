@@ -797,6 +797,17 @@ function progress(done, total, label) {
   pre.querySelector("[data-preload-bar]").style.transform = `scaleX(${(done / total).toFixed(3)})`;
   pre.querySelector("[data-preload-text]").textContent = label;
 }
+// el escáner falló con la cámara ya permitida: se apaga y se dice qué pasó (sin el aviso, el salto al demo no se
+// explica y no hay cómo saber la causa en un equipo sin consola, como un iPad)
+function scanFailed(err, msg) {
+  camStream?.getTracks().forEach((t) => t.stop());
+  document.querySelectorAll("#ar video").forEach((v) => v.srcObject?.getTracks?.().forEach((t) => t.stop()));
+  const box = $("[data-notice]"), detail = String(err?.message || err?.name || err || "").slice(0, 160);
+  box.querySelector("[data-notice-title]").textContent = "No se pudo abrir el escáner";
+  box.querySelector("[data-notice-text]").textContent = "Toca Reintentar. Mientras tanto, puedes recorrer la infografía en el demo." + (detail ? ` Detalle: ${detail}` : "");
+  box.hidden = false;
+  return toDemo(msg);
+}
 function toDemo(msg) {
   pre.hidden = true;
   exitBtn.hidden = true;
@@ -862,8 +873,9 @@ async function startAR() {
   let THREE, CSS3DObject, mindSrc, LABELS;
   try {
     await task("Cargando el motor de realidad aumentada…", async () => {
-      THREE = await import("three");
-      ({ CSS3DObject } = await import("three/addons/renderers/CSS3DRenderer.js"));
+      // por ruta, no por "three": así no depende del importmap (Safari lo entiende desde iPadOS/iOS 16.4)
+      THREE = await import("../vendor/three.module.js");
+      ({ CSS3DObject } = await import("../vendor/addons/renderers/CSS3DRenderer.js"));
       await import("../vendor/mindar/mindar-image-three.prod.js");
       const { STATIONS } = await import("./stations.js");
       LABELS = Object.fromEntries(STATIONS.map((st) => [st.id, st.label]));
@@ -877,7 +889,7 @@ async function startAR() {
   } catch (err) {
     console.error(err);
     report("ar-carga", err, "motor o marcadores");
-    return toDemo("No se pudo cargar el AR · mostrando demo");
+    return scanFailed(err, "No se pudo cargar el AR · mostrando demo");
   }
   T3 = THREE;
   const n = AR_DEFS.length + 1;
@@ -963,7 +975,7 @@ async function startAR() {
   } catch (err) {
     console.error(err);
     report("camara", err, "mindar.start");
-    return toDemo(`${camMessage(err)} · mostrando demo`);
+    return scanFailed(err, `${camMessage(err)} · mostrando demo`);
   }
   patchController();
   URL.revokeObjectURL(mindSrc);
