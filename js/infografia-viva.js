@@ -38,6 +38,10 @@ const PROCESS = {
   rajo: 0, "mina-subterranea": 0.06, "chancado-primario": 0.2, "chancado-secundario": 0.36, concentradora: 0.42,
   "pilas-lixiviacion": 0.52, "celdas-flotacion": 0.62, electroobtencion: 0.7, fundicion: 0.84, puerto: 1,
 };
+// líneas cuyo sentido no se puede deducir de las estaciones vecinas: van de `b` a `a` (se identifican por su `a`, px del arte)
+const REVERSED = [
+  [2488.55, 897.35], // chancado secundario y terciario → pilas de lixiviación (ambos extremos caen junto al chancado)
+];
 // emisores de polvo del rajo (px del arte): el CAEX en la rampa y la perforadora del fondo
 const DUST = [[818, 905], [806, 1136], [1040, 788]];
 
@@ -119,7 +123,7 @@ export function createLiveArt({ stage, world, onIdle = () => {} }) {
     // si no, del extremo que está antes en el proceso
     const sa = nearestStation(o.a), sb = nearestStation(o.b);
     const da = ART.dots.some((d) => near(d.c, o.a)), db = ART.dots.some((d) => near(d.c, o.b));
-    const fromA = da !== db ? da : (PROCESS[sa] ?? 0) <= (PROCESS[sb] ?? 0);
+    const fromA = !REVERSED.some((p) => near(p, o.a, 1)) && (da !== db ? da : (PROCESS[sa] ?? 0) <= (PROCESS[sb] ?? 0));
     const t0 = Math.min(at(sa), at(sb)) + (sa === sb ? 0 : I.station * 0.5), t1 = Math.max(at(sa), at(sb));
     return { el, o, fromA, t0, dur: Math.max(I.line, t1 - t0), start: fromA ? o.a : o.b, end: fromA ? o.b : o.a };
   });
